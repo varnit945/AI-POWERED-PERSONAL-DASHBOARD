@@ -61,32 +61,35 @@ export default function HabitTracker() {
     }
   };
 
-  // Helper: Get list of past 7 dates starting from today
+  // Helper: Get list of past 7 dates starting from today in local time
   const getPastSevenDays = () => {
     const dates = [];
+    const today = new Date();
     for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
       dates.push(d);
     }
     return dates;
   };
 
   const formatDateStr = (dateObj) => {
-    return dateObj.toISOString().split("T")[0]; // YYYY-MM-DD
+    const year = dateObj.getFullYear();
+    const month = String(dateObj.getMonth() + 1).padStart(2, "0");
+    const day = String(dateObj.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
   };
 
   // Streak calculations
   const calculateStreak = (completedDates) => {
-    if (completedDates.length === 0) return 0;
+    if (!completedDates || completedDates.length === 0) return 0;
     const completedSet = new Set(completedDates);
     
     let streak = 0;
     let checkDate = new Date();
     
-    // Check going backward from today
+    // Check going backward from today using local date strings
     while (true) {
-      const dateStr = checkDate.toISOString().split("T")[0];
+      const dateStr = formatDateStr(checkDate);
       if (completedSet.has(dateStr)) {
         streak++;
         checkDate.setDate(checkDate.getDate() - 1);
@@ -96,7 +99,7 @@ export default function HabitTracker() {
         if (streak === 0) {
           const yesterday = new Date();
           yesterday.setDate(yesterday.getDate() - 1);
-          const yesterdayStr = yesterday.toISOString().split("T")[0];
+          const yesterdayStr = formatDateStr(yesterday);
           if (completedSet.has(yesterdayStr)) {
             checkDate.setDate(checkDate.getDate() - 1);
             continue;

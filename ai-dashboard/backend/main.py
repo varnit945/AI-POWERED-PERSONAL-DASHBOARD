@@ -8,6 +8,7 @@ import uuid
 import requests
 import feedparser
 import time
+import httpx
 from datetime import datetime, timezone
 from fastapi import FastAPI, HTTPException, Depends, UploadFile, File, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
@@ -34,7 +35,7 @@ app.add_middleware(
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 OPENWEATHER_API_KEY = os.getenv("OPENWEATHER_API_KEY")
 
-client = Groq(api_key=GROQ_API_KEY or "dummy_key_to_prevent_startup_crash")
+client = Groq(api_key=GROQ_API_KEY or "dummy_key_to_prevent_startup_crash", http_client=httpx.Client())
 
 # ---------------- CACHING ----------------
 WEATHER_CACHE_DURATION = 600  # 10 minutes
@@ -1014,17 +1015,30 @@ class HabitToggle(BaseModel):
 @app.get("/tasks")
 def list_tasks(current_user: dict = Depends(get_current_user)):
     lists_res = supabase.table("task_lists").select("id, goal, created_at").eq("user_id", current_user["id"]).order("created_at", desc=True).execute()
-    
-    result = []
-    for l in lists_res.data:
-        items_res = supabase.table("task_items").select("id, text, done").eq("list_id", l["id"]).execute()
-        result.append({
+    task_lists = lists_res.data
+    if not task_lists:
+        return {"taskLists": []}
+
+    list_ids = [l["id"] for l in task_lists]
+    items_res = supabase.table("task_items").select("id, list_id, text, done").in_("list_id", list_ids).execute()
+
+    items_by_list = {}
+    for item in items_res.data:
+        items_by_list.setdefault(item["list_id"], []).append({
+            "id": item["id"],
+            "text": item["text"],
+            "done": bool(item["done"])
+        })
+
+    result = [
+        {
             "id": l["id"],
             "goal": l["goal"],
             "createdAt": l["created_at"],
-            "tasks": [{"id": i["id"], "text": i["text"], "done": bool(i["done"])} for i in items_res.data]
-        })
-        
+            "tasks": items_by_list.get(l["id"], [])
+        }
+        for l in task_lists
+    ]
     return {"taskLists": result}
 
 
@@ -1118,16 +1132,24 @@ def get_pomodoro_stats(current_user: dict = Depends(get_current_user)):
 def list_habits(current_user: dict = Depends(get_current_user)):
     res = supabase.table("habits").select("id, name, created_at").eq("user_id", current_user["id"]).order("created_at").execute()
     habits = res.data
-    
-    result = []
-    for h in habits:
-        logs_res = supabase.table("habit_logs").select("completed_date").eq("habit_id", h["id"]).order("completed_date").execute()
-        result.append({
+    if not habits:
+        return {"habits": []}
+
+    habit_ids = [h["id"] for h in habits]
+    logs_res = supabase.table("habit_logs").select("habit_id, completed_date").in_("habit_id", habit_ids).order("completed_date").execute()
+
+    logs_by_habit = {}
+    for l in logs_res.data:
+        logs_by_habit.setdefault(l["habit_id"], []).append(l["completed_date"])
+
+    result = [
+        {
             "id": h["id"],
             "name": h["name"],
-            "completedDates": [l["completed_date"] for l in logs_res.data]
-        })
-        
+            "completedDates": logs_by_habit.get(h["id"], [])
+        }
+        for h in habits
+    ]
     return {"habits": result}
 
 

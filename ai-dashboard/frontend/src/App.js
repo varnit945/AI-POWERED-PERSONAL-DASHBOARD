@@ -35,13 +35,17 @@ const apiCache = new Map();
 
 axios.get = async (url, config) => {
   const cacheKey = url + JSON.stringify(config?.params || {});
-  if (apiCache.has(cacheKey)) {
-    const { data, timestamp } = apiCache.get(cacheKey);
-    // 60-second global memory cache for lightning-fast tab switching
-    if (Date.now() - timestamp < 60000) {
-       return Promise.resolve({ data, status: 200, statusText: 'OK', cached: true });
-    }
+  const cached = apiCache.get(cacheKey);
+
+  if (cached && Date.now() - cached.timestamp < 300000) {
+    // Stale-While-Revalidate: fetch fresh data silently in background
+    originalGet.call(axios, url, config).then((res) => {
+      apiCache.set(cacheKey, { data: res.data, timestamp: Date.now() });
+    }).catch(() => {});
+
+    return Promise.resolve({ data: cached.data, status: 200, statusText: "OK", cached: true });
   }
+
   const response = await originalGet.call(axios, url, config);
   apiCache.set(cacheKey, { data: response.data, timestamp: Date.now() });
   return response;
@@ -109,10 +113,15 @@ export default function App() {
 
   // ---------------- Existing App States ----------------
   const [page, setPage] = useState("dashboard");
+  const [visitedPages, setVisitedPages] = useState(() => new Set(["dashboard"]));
   const [theme, setTheme] = useState("dark");
   const [messages, setMessages] = useState([]);
   const [taskLists, setTaskLists] = useState([]);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    setVisitedPages((prev) => new Set(prev).add(page));
+  }, [page]);
 
   // ---------------- Pomodoro Global Background Timer State ----------------
   const [pomoMode, setPomoMode] = useState("focus");
@@ -300,8 +309,9 @@ export default function App() {
     />
 
     <div className="main-content">
-      <div className="page-transition" key={page}>
-          {page === "dashboard" && (
+      <div className="page-transition">
+        {visitedPages.has("dashboard") && (
+          <div style={{ display: page === "dashboard" ? "block" : "none", width: "100%" }}>
             <Dashboard
               messages={messages}
               taskLists={taskLists}
@@ -311,27 +321,35 @@ export default function App() {
               pomoTimeLeft={pomoTimeLeft}
               pomoIsRunning={pomoIsRunning}
             />
-          )}
+          </div>
+        )}
 
-          {page === "chat" && (
-            <Chat
-              messages={messages}
-              setMessages={setMessages}
-            />
-          )}
+        {visitedPages.has("chat") && (
+          <div style={{ display: page === "chat" ? "block" : "none", width: "100%" }}>
+            <Chat messages={messages} setMessages={setMessages} />
+          </div>
+        )}
 
-          {page === "news" && <News />}
+        {visitedPages.has("news") && (
+          <div style={{ display: page === "news" ? "block" : "none", width: "100%" }}>
+            <News />
+          </div>
+        )}
 
-          {page === "weather" && <Weather />}
+        {visitedPages.has("weather") && (
+          <div style={{ display: page === "weather" ? "block" : "none", width: "100%" }}>
+            <Weather />
+          </div>
+        )}
 
-          {page === "tasks" && (
-            <Tasks
-              taskLists={taskLists}
-              setTaskLists={setTaskLists}
-            />
-          )}
+        {visitedPages.has("tasks") && (
+          <div style={{ display: page === "tasks" ? "block" : "none", width: "100%" }}>
+            <Tasks taskLists={taskLists} setTaskLists={setTaskLists} />
+          </div>
+        )}
 
-           {page === "pomodoro" && (
+        {visitedPages.has("pomodoro") && (
+          <div style={{ display: page === "pomodoro" ? "block" : "none", width: "100%" }}>
             <Pomodoro
               mode={pomoMode}
               setMode={setPomoMode}
@@ -344,30 +362,58 @@ export default function App() {
               customBreak={pomoCustomBreak}
               setCustomBreak={setPomoCustomBreak}
             />
-          )}
+          </div>
+        )}
 
-          {page === "habits" && <HabitTracker />}
+        {visitedPages.has("habits") && (
+          <div style={{ display: page === "habits" ? "block" : "none", width: "100%" }}>
+            <HabitTracker />
+          </div>
+        )}
 
-          {page === "notes" && <Notes />}
+        {visitedPages.has("notes") && (
+          <div style={{ display: page === "notes" ? "block" : "none", width: "100%" }}>
+            <Notes />
+          </div>
+        )}
 
-          {page === "documents" && <Documents />}
+        {visitedPages.has("documents") && (
+          <div style={{ display: page === "documents" ? "block" : "none", width: "100%" }}>
+            <Documents />
+          </div>
+        )}
 
-          {page === "study" && <StudyHub />}
+        {visitedPages.has("study") && (
+          <div style={{ display: page === "study" ? "block" : "none", width: "100%" }}>
+            <StudyHub />
+          </div>
+        )}
 
-          {page === "interview" && <InterviewPrep />}
+        {visitedPages.has("interview") && (
+          <div style={{ display: page === "interview" ? "block" : "none", width: "100%" }}>
+            <InterviewPrep />
+          </div>
+        )}
 
-          {page === "code" && <CodeAssistant />}
+        {visitedPages.has("code") && (
+          <div style={{ display: page === "code" ? "block" : "none", width: "100%" }}>
+            <CodeAssistant />
+          </div>
+        )}
 
-          {page === "search" && (
-            <Search
-              setPage={setPage}
-              setMessages={setMessages}
-            />
-          )}
+        {visitedPages.has("search") && (
+          <div style={{ display: page === "search" ? "block" : "none", width: "100%" }}>
+            <Search setPage={setPage} setMessages={setMessages} />
+          </div>
+        )}
 
-          {page === "settings" && <Settings />}
-        </div>
+        {visitedPages.has("settings") && (
+          <div style={{ display: page === "settings" ? "block" : "none", width: "100%" }}>
+            <Settings />
+          </div>
+        )}
       </div>
+    </div>
       <CommandPalette
         isOpen={isPaletteOpen}
         onClose={() => setIsPaletteOpen(false)}

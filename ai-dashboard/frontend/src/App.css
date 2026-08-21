@@ -65,6 +65,8 @@ button, input {
   flex-direction: column;
   padding: 36px 44px;
   min-width: 0;
+  height: 100vh;
+  box-sizing: border-box;
   overflow: hidden;
   position: relative;
   z-index: 1;
@@ -82,8 +84,7 @@ button, input {
   min-height: 0; /* allow flex children to shrink below natural height */
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden;
 }
 
 @keyframes page-in {

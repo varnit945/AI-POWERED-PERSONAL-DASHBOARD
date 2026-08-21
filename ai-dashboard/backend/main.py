@@ -76,11 +76,13 @@ def build_history(rows):
     return history
 
 
-def get_user_model(*args, **kwargs):
-    user_id = args[-1] if args else kwargs.get("user_id")
+def get_user_model(user_id: str = None, default_model: str = "groq/compound"):
+    if not user_id:
+        return default_model
     now = time.time()
-    if user_id in user_model_cache:
-        ts, model = user_model_cache[user_id]
+    cache_key = f"{user_id}:{default_model}"
+    if cache_key in user_model_cache:
+        ts, model = user_model_cache[cache_key]
         if now - ts < 300:
             return model
             
@@ -89,25 +91,30 @@ def get_user_model(*args, **kwargs):
         if res.data and res.data[0].get("preferred_model"):
             model = res.data[0]["preferred_model"]
             decommissioned_map = {
-                "llama3-8b-8192": "llama-3.1-8b-instant",
-                "llama3-70b-8192": "llama-3.3-70b-versatile",
-                "mixtral-8x7b-32768": "llama-3.1-8b-instant",
+                "llama3-8b-8192": "groq/compound-mini",
+                "llama3-70b-8192": "groq/compound",
+                "mixtral-8x7b-32768": "groq/compound-mini",
+                "llama-3.1-8b-instant": "groq/compound-mini",
+                "llama-3.3-70b-versatile": "groq/compound",
+                "llama-3.1-70b-versatile": "groq/compound",
+                "gemma2-9b-it": "groq/compound-mini",
+                "llama-3.2-11b-vision-preview": "groq/compound",
             }
             final_model = decommissioned_map.get(model, model)
-            user_model_cache[user_id] = (now, final_model)
+            user_model_cache[cache_key] = (now, final_model)
             return final_model
     except Exception:
         pass
         
-        user_model_cache[user_id] = (now, "llama-3.1-8b-instant")
-        return "llama-3.1-8b-instant"
+    user_model_cache[cache_key] = (now, default_model)
+    return default_model
 
 
 def get_user_client(user_id: str):
     return client
 
 
-def ask_groq(history, model="llama-3.3-70b-versatile", user_id=None):
+def ask_groq(history, model="groq/compound", user_id=None):
     c = get_user_client(user_id) if user_id else client
     res = c.chat.completions.create(
         model=model,
@@ -421,9 +428,10 @@ Rules:
 - bullet points only
 """
 
+    pref_model = get_user_model(current_user["id"], default_model="groq/compound-mini")
     try:
         res = get_user_client(current_user["id"]).chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model=pref_model,
             messages=[
                 {"role": "system", "content": "You are a helpful productivity assistant."},
                 {"role": "user", "content": prompt}
@@ -706,7 +714,7 @@ def analyze_image_with_groq(image_bytes: bytes, mime_type: str, user_id: str) ->
     ]
     
     res = get_user_client(user_id).chat.completions.create(
-        model="llama-3.2-11b-vision-preview",
+        model="groq/compound",
         messages=messages,
         max_tokens=2048
     )
@@ -1306,7 +1314,7 @@ def get_daily_briefing(hour: int | None = None, local_time: str | None = None, c
             "- Close with a peaceful reflection or night quote."
         )
     
-    pref_model = get_user_model(current_user["id"])
+    pref_model = get_user_model(current_user["id"], default_model="groq/compound-mini")
     
     try:
         res = get_user_client(current_user["id"]).chat.completions.create(
@@ -1730,7 +1738,7 @@ def code_assistant_utility(req: CodeAssistRequest, current_user: dict = Depends(
     else:
         raise HTTPException(status_code=400, detail="Invalid action requested")
 
-    pref_model = get_user_model(current_user["id"])
+    pref_model = get_user_model(current_user["id"], default_model="qwen/qwen3.6-27b")
     
     try:
         res = get_user_client(current_user["id"]).chat.completions.create(

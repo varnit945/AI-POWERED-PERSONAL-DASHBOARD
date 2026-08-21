@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import "./HabitTracker.css";
+import API_BASE_URL from "../config";
 
-const API = "http://127.0.0.1:8000";
+const API = API_BASE_URL;
 
 const DEFAULT_HABITS = ["Study", "Exercise", "Meditation", "Reading", "Water", "Sleep", "Coding"];
 

@@ -2,17 +2,18 @@ import React, { useState, useEffect } from "react";
 import axios from "axios";
 import "./Settings.css";
 import { detectLocation } from "../utils/geo";
+import API_BASE_URL from "../config";
 
-const API = "http://127.0.0.1:8000";
+const API = API_BASE_URL;
 
 const AVAILABLE_MODELS = [
-  { id: "llama-3.1-8b-instant", name: "Llama 3.1 8B (Instant & Extremely Fast)" },
-  { id: "gemma2-9b-it", name: "Gemma 2 9B (Fast & Balanced)" },
-  { id: "llama-3.3-70b-versatile", name: "Llama 3.3 70B (Deep & Detailed - Slow)" }
+  { id: "groq/compound-mini", name: "Groq Compound Mini (Ultra-Fast & Smart)" },
+  { id: "groq/compound", name: "Groq Compound (Deep Reasoning & Powerful)" },
+  { id: "qwen/qwen3.6-27b", name: "Qwen 3.6 27B (Advanced Task Specialist)" }
 ];
 
 export default function Settings() {
-  const [model, setModel] = useState("llama-3.1-8b-instant");
+  const [model, setModel] = useState("groq/compound-mini");
   const [city, setCity] = useState("Mumbai");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);

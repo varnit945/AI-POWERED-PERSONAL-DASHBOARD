@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import axios from "axios";
 import "./InterviewPrep.css";
+import API_BASE_URL from "../config";
 
-const API = "http://127.0.0.1:8000";
+const API = API_BASE_URL;
 
 const CATEGORIES = ["Frontend", "Backend", "Python", "Java", "React", "AI", "HR"];
 const DIFFICULTIES = ["Beginner", "Intermediate", "Advanced"];

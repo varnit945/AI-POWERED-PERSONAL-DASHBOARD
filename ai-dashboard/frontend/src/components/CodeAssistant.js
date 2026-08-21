@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import axios from "axios";
 import "./CodeAssistant.css";
+import API_BASE_URL from "../config";
 
-const API = "http://127.0.0.1:8000";
+const API = API_BASE_URL;
 
 const LANGUAGES = ["Python", "JavaScript", "React", "Java", "C++", "SQL"];
 

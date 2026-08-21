@@ -2,8 +2,9 @@ import React, { useState, useEffect } from "react";
 import axios from "axios";
 import "./Dashboard.css";
 import { detectLocation } from "../utils/geo";
+import API_BASE_URL from "../config";
 
-const API = "http://127.0.0.1:8000";
+const API = API_BASE_URL;
 
 const DraggableCard = ({ title, desc, icon, onClick, onDragStart, onDragOver, onDrop }) => {
   return (

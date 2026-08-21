@@ -20,6 +20,7 @@ import CodeAssistant from "./components/CodeAssistant";
 import CommandPalette from "./components/CommandPalette";
 import Settings from "./components/Settings";
 import StarfieldBackground from "./components/StarfieldBackground";
+import API_BASE_URL from "./config";
 
 // Authentication Pages
 import Login from "./pages/Login";
@@ -64,7 +65,7 @@ axios.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    const backendUrl = process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
+    const backendUrl = API_BASE_URL;
     if (config.url) {
       if (config.url.startsWith("http://127.0.0.1:8000")) {
         config.url = config.url.replace("http://127.0.0.1:8000", backendUrl);
@@ -196,7 +197,7 @@ export default function App() {
 
     if (pomoMode === "focus") {
       try {
-        const backendUrl = process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
+        const backendUrl = API_BASE_URL;
         await axios.post(`${backendUrl}/pomodoro/sessions`, {
           duration_minutes: pomoCustomFocus
         });

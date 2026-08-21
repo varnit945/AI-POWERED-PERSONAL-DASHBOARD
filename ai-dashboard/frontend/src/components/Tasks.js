@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import "./Tasks.css";
+import API_BASE_URL from "../config";
 
-const API = "http://127.0.0.1:8000";
+const API = API_BASE_URL;
 
 export default function Tasks({ taskLists, setTaskLists }) {
   const [goal, setGoal] = useState("");

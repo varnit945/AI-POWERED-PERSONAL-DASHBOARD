@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import axios from "axios";
 import "./Weather.css";
+import API_BASE_URL from "../config";
 
 const iconFor = (condition = "") => {
   const c = condition.toLowerCase();
@@ -13,8 +14,7 @@ const iconFor = (condition = "") => {
   return "🌤️";
 };
 
-export default function Weather() {
-  const [city, setCity] = useState("");
+export default function Weather({ city }) {
   const [data, setData] = useState(null);
   const [forecast, setForecast] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -35,8 +35,8 @@ export default function Weather() {
 
     try {
       const [weatherRes, forecastRes] = await Promise.all([
-        axios.get(`http://127.0.0.1:8000/weather/${city}`),
-        axios.get(`http://127.0.0.1:8000/weather/forecast/${city}`)
+        axios.get(`${API_BASE_URL}/weather/${city}`),
+        axios.get(`${API_BASE_URL}/weather/forecast/${city}`)
       ]);
 
       if (thisRequest !== requestId.current) return;

@@ -307,8 +307,9 @@
 
 .chat-dock {
   flex-shrink: 0;
-  margin-top: auto;
-  padding-top: 12px;
+  margin-top: 8px;
+  margin-bottom: 12px;
+  padding-top: 4px;
   padding-bottom: 8px;
   position: relative;
   z-index: 10;

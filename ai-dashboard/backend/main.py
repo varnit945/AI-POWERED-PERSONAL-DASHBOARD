@@ -90,6 +90,10 @@ def get_user_model(user_id: str = None, default_model: str = "groq/compound"):
         res = supabase.table("user_settings").select("preferred_model").eq("user_id", user_id).execute()
         if res.data and res.data[0].get("preferred_model"):
             model = res.data[0]["preferred_model"]
+            if model == "auto" or not model:
+                user_model_cache[cache_key] = (now, default_model)
+                return default_model
+
             decommissioned_map = {
                 "llama3-8b-8192": "groq/compound-mini",
                 "llama3-70b-8192": "groq/compound",

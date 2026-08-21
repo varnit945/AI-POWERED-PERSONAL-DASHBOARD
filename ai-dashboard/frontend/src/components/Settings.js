@@ -7,13 +7,14 @@ import API_BASE_URL from "../config";
 const API = API_BASE_URL;
 
 const AVAILABLE_MODELS = [
+  { id: "auto", name: "⚡ Auto (Smart Task-Based AI Selection - Recommended)" },
   { id: "groq/compound-mini", name: "Groq Compound Mini (Ultra-Fast & Smart)" },
   { id: "groq/compound", name: "Groq Compound (Deep Reasoning & Powerful)" },
   { id: "qwen/qwen3.6-27b", name: "Qwen 3.6 27B (Advanced Task Specialist)" }
 ];
 
 export default function Settings() {
-  const [model, setModel] = useState("groq/compound-mini");
+  const [model, setModel] = useState("auto");
   const [city, setCity] = useState("Mumbai");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -75,7 +76,7 @@ export default function Settings() {
             <div className="settings-item">
               <label>Default AI LLM Model</label>
               <p className="settings-item-desc">
-                If the AI takes too much time, select **Llama 3.1 8B (Instant)** for ultra-fast completions.
+                Select <strong>⚡ Auto</strong> for automatic feature-based AI model selection (e.g. Qwen 3.6 for Code, Compound Mini for Briefings & Tasks, Compound for Chat), or override with a specific global model.
               </p>
               <select
                 className="notes-select settings-select"

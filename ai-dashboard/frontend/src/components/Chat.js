@@ -162,7 +162,8 @@ export default function Chat({ messages, setMessages }) {
   // ── Send recognized voice text to AI ──────────────────────────────
   const sendVoiceText = useCallback(
     async (text) => {
-      if (loading) return;
+      if (!text || loading) return;
+      setInput("");
       setVoiceStatus("thinking");
       setPendingText("");
       setConfidence(null);
@@ -192,28 +193,25 @@ export default function Chat({ messages, setMessages }) {
   );
 
   // ── Start listening ────────────────────────────────────────────────
-  const startListening = useCallback(async () => {
+  const startListening = useCallback(() => {
     if (!SpeechRecognition) {
       alert("Your browser does not support speech recognition. Please use Chrome or Edge.");
       return;
     }
 
-    // Request microphone permission explicitly
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      // Stop the stream immediately — we just needed to trigger the permission prompt
-      stream.getTracks().forEach((t) => t.stop());
-    } catch (permErr) {
-      console.error("Microphone permission denied", permErr);
-      return;
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort();
+      } catch (e) {}
+    }
+
+    if (synthRef.current) {
+      synthRef.current.cancel();
     }
 
     setTranscript("");
     setPendingText("");
     setConfidence(null);
-    if (synthRef.current) {
-      synthRef.current.cancel();
-    }
 
     const recognition = new SpeechRecognition();
     recognition.lang = "en-US";
@@ -221,49 +219,55 @@ export default function Chat({ messages, setMessages }) {
     recognition.continuous = false;
     recognitionRef.current = recognition;
 
-    recognition.onstart = () => setVoiceStatus("listening");
+    let capturedText = "";
+
+    recognition.onstart = () => {
+      setVoiceStatus("listening");
+    };
 
     recognition.onresult = (e) => {
       let interim = "";
       let final = "";
-      let finalConfidence = null;
 
       for (let i = e.resultIndex; i < e.results.length; i++) {
+        const text = e.results[i][0].transcript;
         if (e.results[i].isFinal) {
-          final += e.results[i][0].transcript;
-          finalConfidence = e.results[i][0].confidence;
+          final += text;
         } else {
-          interim += e.results[i][0].transcript;
+          interim += text;
         }
       }
 
-      setTranscript(final || interim);
-
-      if (final) {
-        recognition.stop();
-        const trimmed = final.trim();
-        const hasReliableScore = typeof finalConfidence === "number" && finalConfidence > 0;
-        setConfidence(hasReliableScore ? finalConfidence : null);
-
-        if (hasReliableScore && finalConfidence < CONFIDENCE_THRESHOLD) {
-          setPendingText(trimmed);
-          setVoiceStatus("confirming");
-        } else {
-          sendVoiceText(trimmed);
-        }
+      const currentText = (final || interim).trim();
+      if (currentText) {
+        capturedText = currentText;
+        setTranscript(currentText);
+        setInput(currentText);
       }
     };
 
     recognition.onerror = (e) => {
-      console.error("Speech error", e.error);
+      console.error("Speech recognition error:", e.error);
+      if (e.error === "not-allowed") {
+        alert("Microphone permission was denied. Please click the camera/mic icon in your browser address bar and allow microphone access.");
+      }
       setVoiceStatus("idle");
     };
 
     recognition.onend = () => {
-      setVoiceStatus((prev) => (prev === "listening" ? "idle" : prev));
+      setVoiceStatus("idle");
+      const finalText = capturedText.trim();
+      if (finalText) {
+        sendVoiceText(finalText);
+      }
     };
 
-    recognition.start();
+    try {
+      recognition.start();
+    } catch (err) {
+      console.error("Failed to start speech recognition", err);
+      setVoiceStatus("idle");
+    }
   }, [sendVoiceText]);
 
   // ── Stop listening ─────────────────────────────────────────────────

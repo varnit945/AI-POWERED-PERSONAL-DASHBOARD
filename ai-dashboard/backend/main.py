@@ -45,6 +45,26 @@ weather_cache = {}  # key: (city, country), value: (timestamp, data)
 news_cache = {"timestamp": 0, "data": None}
 briefing_cache = {} # key: user_id, value: (timestamp, data)
 user_model_cache = {} # key: user_id, value: (timestamp, model_name)
+db_cache = {} # key: (user_id, feature_key), value: (timestamp, data)
+
+def get_cached_response(user_id: str, key: str, duration: int = 20):
+    cache_key = (user_id, key)
+    if cache_key in db_cache:
+        ts, data = db_cache[cache_key]
+        if time.time() - ts < duration:
+            return data
+    return None
+
+def set_cached_response(user_id: str, key: str, data):
+    db_cache[(user_id, key)] = (time.time(), data)
+
+def invalidate_user_cache(user_id: str, key: str = None):
+    if key:
+        db_cache.pop((user_id, key), None)
+    else:
+        keys_to_del = [k for k in db_cache if k[0] == user_id]
+        for k in keys_to_del:
+            db_cache.pop(k, None)
 
 # ---------------- SUPABASE IMPORT ----------------
 from auth import supabase
@@ -366,8 +386,14 @@ def edit_last(req: EditMessageRequest, current_user: dict = Depends(get_current_
 # ---------------- SESSIONS API ----------------
 @app.get("/sessions")
 def list_sessions(current_user: dict = Depends(get_current_user)):
-    res = supabase.table("sessions").select("id, title, created_at").eq("user_id", current_user["id"]).order("created_at", desc=True).execute()
-    return {"sessions": res.data}
+    user_id = current_user["id"]
+    cached = get_cached_response(user_id, "sessions")
+    if cached:
+        return cached
+    res = supabase.table("sessions").select("id, title, created_at").eq("user_id", user_id).order("created_at", desc=True).execute()
+    result = {"sessions": res.data}
+    set_cached_response(user_id, "sessions", result)
+    return result
 
 
 @app.get("/sessions/search")
@@ -783,8 +809,14 @@ class NoteAIRequest(BaseModel):
 
 @app.get("/notes")
 def list_notes(current_user: dict = Depends(get_current_user)):
-    res = supabase.table("notes").select("id, title, content, category, created_at, updated_at").eq("user_id", current_user["id"]).order("updated_at", desc=True).execute()
-    return {"notes": res.data}
+    user_id = current_user["id"]
+    cached = get_cached_response(user_id, "notes")
+    if cached:
+        return cached
+    res = supabase.table("notes").select("id, title, content, category, created_at, updated_at").eq("user_id", user_id).order("updated_at", desc=True).execute()
+    result = {"notes": res.data}
+    set_cached_response(user_id, "notes", result)
+    return result
 
 
 @app.post("/notes")
@@ -917,8 +949,14 @@ async def upload_document(
 
 @app.get("/documents")
 def list_documents(current_user: dict = Depends(get_current_user)):
-    res = supabase.table("documents").select("id, filename, content_type, created_at").eq("user_id", current_user["id"]).order("created_at", desc=True).execute()
-    return {"documents": res.data}
+    user_id = current_user["id"]
+    cached = get_cached_response(user_id, "documents")
+    if cached:
+        return cached
+    res = supabase.table("documents").select("id, filename, content_type, created_at").eq("user_id", user_id).order("created_at", desc=True).execute()
+    result = {"documents": res.data}
+    set_cached_response(user_id, "documents", result)
+    return result
 
 
 @app.delete("/documents/{doc_id}")
@@ -1026,10 +1064,16 @@ class HabitToggle(BaseModel):
 # --- TASKS ENDPOINTS ---
 @app.get("/tasks")
 def list_tasks(current_user: dict = Depends(get_current_user)):
-    lists_res = supabase.table("task_lists").select("id, goal, created_at").eq("user_id", current_user["id"]).order("created_at", desc=True).execute()
+    user_id = current_user["id"]
+    cached = get_cached_response(user_id, "tasks")
+    if cached:
+        return cached
+    lists_res = supabase.table("task_lists").select("id, goal, created_at").eq("user_id", user_id).order("created_at", desc=True).execute()
     task_lists = lists_res.data
     if not task_lists:
-        return {"taskLists": []}
+        res_empty = {"taskLists": []}
+        set_cached_response(user_id, "tasks", res_empty)
+        return res_empty
 
     list_ids = [l["id"] for l in task_lists]
     items_res = supabase.table("task_items").select("id, list_id, text, done").in_("list_id", list_ids).execute()
@@ -1051,7 +1095,9 @@ def list_tasks(current_user: dict = Depends(get_current_user)):
         }
         for l in task_lists
     ]
-    return {"taskLists": result}
+    final_res = {"taskLists": result}
+    set_cached_response(user_id, "tasks", final_res)
+    return final_res
 
 
 @app.post("/tasks")

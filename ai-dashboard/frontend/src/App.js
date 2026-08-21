@@ -38,11 +38,13 @@ axios.get = async (url, config) => {
   const cacheKey = url + JSON.stringify(config?.params || {});
   const cached = apiCache.get(cacheKey);
 
-  if (cached && Date.now() - cached.timestamp < 300000) {
-    // Stale-While-Revalidate: fetch fresh data silently in background
-    originalGet.call(axios, url, config).then((res) => {
-      apiCache.set(cacheKey, { data: res.data, timestamp: Date.now() });
-    }).catch(() => {});
+  if (cached) {
+    // Return cached data INSTANTLY in 0ms! Revalidate silently in background if older than 15s
+    if (Date.now() - cached.timestamp >= 15000) {
+      originalGet.call(axios, url, config).then((res) => {
+        apiCache.set(cacheKey, { data: res.data, timestamp: Date.now() });
+      }).catch(() => {});
+    }
 
     return Promise.resolve({ data: cached.data, status: 200, statusText: "OK", cached: true });
   }

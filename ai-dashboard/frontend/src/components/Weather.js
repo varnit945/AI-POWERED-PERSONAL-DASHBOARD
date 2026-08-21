@@ -14,7 +14,8 @@ const iconFor = (condition = "") => {
   return "🌤️";
 };
 
-export default function Weather({ city }) {
+export default function Weather() {
+  const [city, setCity] = useState("Mumbai");
   const [data, setData] = useState(null);
   const [forecast, setForecast] = useState([]);
   const [loading, setLoading] = useState(false);

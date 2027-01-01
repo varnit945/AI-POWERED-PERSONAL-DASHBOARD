@@ -1341,18 +1341,6 @@ def get_daily_briefing(hour: int | None = None, local_time: str | None = None, c
     except Exception:
         pass
 
-    task_count = 0
-    pending_task_list = []
-    try:
-        lists_data = list_tasks(current_user=current_user)["taskLists"]
-        for lst in lists_data:
-            for task in lst["tasks"]:
-                if not task["done"]:
-                    task_count += 1
-                    pending_task_list.append(f"- {task['text']} (Goal: {lst['goal']})")
-    except Exception:
-        pass
-        
     news_headlines = []
     try:
         news_data = trending_news(current_user=current_user)["articles"][:3]
@@ -1361,7 +1349,6 @@ def get_daily_briefing(hour: int | None = None, local_time: str | None = None, c
     except Exception:
         pass
 
-    today_tasks_text = "\n".join(pending_task_list[:5]) if pending_task_list else "No active pending tasks."
     today_news_text = "\n".join(news_headlines) if news_headlines else "No trending headlines."
     
     if hour is None:
@@ -1397,14 +1384,11 @@ def get_daily_briefing(hour: int | None = None, local_time: str | None = None, c
             f"Real-world Location: {city}\n"
             f"Current Local Time: {local_time}\n"
             f"Current weather condition: {weather_info}\n"
-            f"Pending tasks count: {task_count}\n"
-            f"Top active tasks:\n{today_tasks_text}\n\n"
             f"Top India News headlines:\n{today_news_text}\n\n"
             "Rules:\n"
             f"- {greeting_rule} You MUST mention the current local time in your welcome greeting naturally (e.g., 'Good morning, {username}! It is {local_time} in {city}.'). Never mention any other names.\n"
-            "- Concise overview of the day (busy-ness estimation).\n"
-            "- A priority task suggestion to focus on.\n"
-            "- Suggest one helpful productivity tip.\n"
+            "- Concise overview of the weather and top news.\n"
+            "- Suggest one helpful productivity tip (do NOT mention tasks or task checklists).\n"
             "- Close with a short motivational quote."
         )
     else:
@@ -1415,13 +1399,10 @@ def get_daily_briefing(hour: int | None = None, local_time: str | None = None, c
             f"Real-world Location: {city}\n"
             f"Current Local Time: {local_time}\n"
             f"Current weather condition: {weather_info}\n"
-            f"Pending tasks count: {task_count}\n"
-            f"Top active tasks:\n{today_tasks_text}\n\n"
             f"Top India News headlines:\n{today_news_text}\n\n"
             "Rules:\n"
             f"- {greeting_rule} You MUST mention the current local time in your welcome greeting naturally. Never mention any other names.\n"
-            "- A gentle summary of the day's tasks and news.\n"
-            "- A recommendation on how to prepare/schedule for the next day.\n"
+            "- A gentle summary of the evening weather and top news (do NOT mention tasks or task checklists).\n"
             "- Suggest one winding down or reflection tip for the night.\n"
             "- Close with a peaceful reflection or night quote."
         )

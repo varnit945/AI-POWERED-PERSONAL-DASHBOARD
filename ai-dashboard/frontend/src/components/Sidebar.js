@@ -6,7 +6,6 @@ const NAV_ITEMS = [
   { key: "chat", label: "Chat", icon: "💬" },
   { key: "news", label: "News", icon: "📰" },
   { key: "weather", label: "Weather", icon: "🌤" },
-  { key: "tasks", label: "Tasks", icon: "📅" },
   { key: "pomodoro", label: "Focus Timer", icon: "⏱️" },
   { key: "notes", label: "Notes", icon: "📝" },
   { key: "documents", label: "Files", icon: "📁" },

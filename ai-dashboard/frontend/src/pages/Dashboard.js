@@ -37,7 +37,6 @@ const Dashboard = ({ messages = [], taskLists = [], setPage, user, pomoMode, pom
     { id: "chat", icon: "💬", title: "AI Chat" },
     { id: "pomodoro", icon: "⏱️", title: "Focus Timer" },
     { id: "documents", icon: "📁", title: "Documents" },
-    { id: "tasks", icon: "📅", title: "Tasks" },
   ]);
   const [draggedIdx, setDraggedIdx] = useState(null);
 
@@ -115,12 +114,6 @@ const Dashboard = ({ messages = [], taskLists = [], setPage, user, pomoMode, pom
     setDraggedIdx(null);
   };
 
-  const totalTasks = taskLists.reduce((sum, l) => sum + l.tasks.length, 0);
-  const doneTasks = taskLists.reduce(
-    (sum, l) => sum + l.tasks.filter((t) => t.done).length,
-    0
-  );
-
   const getWidgetDesc = (id) => {
     if (id === "chat") return "Brainstorm or analyze documents";
     if (id === "pomodoro") {
@@ -138,11 +131,6 @@ const Dashboard = ({ messages = [], taskLists = [], setPage, user, pomoMode, pom
       return docsCount > 0 
         ? `${docsCount} files uploaded` 
         : "Upload files to chat";
-    }
-    if (id === "tasks") {
-      return totalTasks > 0
-        ? `${doneTasks}/${totalTasks} checklisted tasks completed`
-        : "Generate task checklist";
     }
     return "";
   };

@@ -5,7 +5,6 @@ import Sidebar from "./components/Sidebar";
 import Chat from "./components/Chat";
 import News from "./components/News";
 import Weather from "./components/Weather";
-import Tasks from "./components/Tasks";
 import Dashboard from "./pages/Dashboard";
 import SparkleTrailCursor from "./components/SparkleTrailCursor.jsx";
 import axios from "axios";
@@ -341,12 +340,6 @@ export default function App() {
         {visitedPages.has("weather") && (
           <div style={{ display: page === "weather" ? "block" : "none", width: "100%" }}>
             <Weather />
-          </div>
-        )}
-
-        {visitedPages.has("tasks") && (
-          <div style={{ display: page === "tasks" ? "block" : "none", width: "100%" }}>
-            <Tasks taskLists={taskLists} setTaskLists={setTaskLists} />
           </div>
         )}
 

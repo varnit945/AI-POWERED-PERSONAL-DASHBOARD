@@ -324,25 +324,68 @@ export default function Chat({ messages, setMessages }) {
 
     setInput("");
     setAttachedFile(null);
-    setMessages((prev) => [...prev, { role: "user", text: displayText }]);
+    setMessages((prev) => [...prev, { role: "user", text: displayText }, { role: "ai", text: "" }]);
     setLoading(true);
 
     try {
-      const res = await axios.post(`${API}/chat`, { prompt: promptForAI, session_id: sessionId });
-      const aiResponse = res.data.response;
-      setMessages((prev) => [...prev, { role: "ai", text: aiResponse }]);
-      if (!sessionId) {
-        setSessionId(res.data.session_id);
+      const token = localStorage.getItem("token");
+      const resp = await fetch(`${API}/chat/stream`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ prompt: promptForAI, session_id: sessionId }),
+      });
+
+      if (!resp.ok || !resp.body) {
+        throw new Error("Stream unavailable");
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let aiResponse = "";
+      let newSessionId = sessionId;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const payload = JSON.parse(line.slice(6));
+          if (payload.error) throw new Error(payload.error);
+          if (payload.chunk) {
+            aiResponse += payload.chunk;
+            const snapshot = aiResponse;
+            setMessages((prev) => {
+              const updated = [...prev];
+              updated[updated.length - 1] = { role: "ai", text: snapshot };
+              return updated;
+            });
+          }
+          if (payload.done && payload.session_id && !newSessionId) {
+            newSessionId = payload.session_id;
+          }
+        }
+      }
+
+      if (!sessionId && newSessionId) {
+        setSessionId(newSessionId);
         loadSessions();
       }
-      if (autoSpeak) {
+      if (autoSpeak && aiResponse) {
         speak(aiResponse);
       }
     } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        { role: "ai", text: "Something went wrong reaching the AI. Try again." },
-      ]);
+      setMessages((prev) => {
+        const updated = [...prev];
+        updated[updated.length - 1] = { role: "ai", text: "Something went wrong reaching the AI. Try again." };
+        return updated;
+      });
     } finally {
       setLoading(false);
     }

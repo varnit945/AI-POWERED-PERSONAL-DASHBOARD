@@ -11,6 +11,7 @@ import time
 import httpx
 from datetime import datetime, timezone
 from fastapi import FastAPI, HTTPException, Depends, UploadFile, File, BackgroundTasks
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 import io
 import pypdf
@@ -96,7 +97,7 @@ def build_history(rows):
     return history
 
 
-def get_user_model(user_id: str = None, default_model: str = "openai/gpt-oss-120b"):
+def get_user_model(user_id: str = None, default_model: str = "openai/gpt-oss-20b"):
     if not user_id:
         return default_model
     now = time.time()
@@ -141,11 +142,12 @@ def get_user_client(user_id: str):
     return client
 
 
-def ask_groq(history, model="openai/gpt-oss-120b", user_id=None):
+def ask_groq(history, model="openai/gpt-oss-20b", user_id=None):
     c = get_user_client(user_id) if user_id else client
     res = c.chat.completions.create(
         model=model,
-        messages=history
+        messages=history,
+        max_tokens=1024
     )
     return res.choices[0].message.content
 
@@ -303,6 +305,62 @@ def chat(req: ChatRequest, background_tasks: BackgroundTasks, current_user: dict
     background_tasks.add_task(save_chat_messages, session_id, req.prompt, ai_text)
 
     return {"response": ai_text, "session_id": session_id}
+
+
+@app.post("/chat/stream")
+def chat_stream(req: ChatRequest, current_user: dict = Depends(get_current_user)):
+    session_id = req.session_id
+    if not session_id:
+        session_id = str(uuid.uuid4())
+        supabase.table("sessions").insert({
+            "id": session_id,
+            "user_id": current_user["id"],
+            "title": req.prompt[:40]
+        }).execute()
+    else:
+        res = supabase.table("sessions").select("id").eq("id", session_id).eq("user_id", current_user["id"]).execute()
+        if not res.data:
+            supabase.table("sessions").insert({
+                "id": session_id,
+                "user_id": current_user["id"],
+                "title": req.prompt[:40]
+            }).execute()
+
+    res = supabase.table("messages").select("role, content").eq("session_id", session_id).order("id").execute()
+    rows = res.data or []
+    rows.append({"role": "user", "content": req.prompt})
+
+    pref_model = get_user_model(current_user["id"])
+    ats_text = handle_ats_check(req.prompt, rows, pref_model, current_user["id"])
+
+    def event_stream():
+        if ats_text is not None:
+            save_chat_messages(session_id, req.prompt, ats_text)
+            yield f"data: {json.dumps({'chunk': ats_text})}\n\n"
+            yield f"data: {json.dumps({'done': True, 'session_id': session_id})}\n\n"
+            return
+
+        history = build_history(rows)
+        full_text = []
+        try:
+            stream = get_user_client(current_user["id"]).chat.completions.create(
+                model=pref_model,
+                messages=history,
+                max_tokens=1024,
+                stream=True
+            )
+            for chunk in stream:
+                delta = chunk.choices[0].delta.content if chunk.choices and chunk.choices[0].delta else None
+                if delta:
+                    full_text.append(delta)
+                    yield f"data: {json.dumps({'chunk': delta})}\n\n"
+            final_answer = "".join(full_text)
+            save_chat_messages(session_id, req.prompt, final_answer)
+            yield f"data: {json.dumps({'done': True, 'session_id': session_id})}\n\n"
+        except Exception:
+            yield f"data: {json.dumps({'error': 'AI service is unreachable right now.'})}\n\n"
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")
 
 
 # ---------------- REGENERATE LAST AI RESPONSE ----------------
@@ -1802,3 +1860,50 @@ def code_assistant_utility(req: CodeAssistRequest, current_user: dict = Depends(
         return {"result": res.choices[0].message.content}
     except Exception:
         raise HTTPException(status_code=502, detail="Code assistant service is currently busy.")
+
+
+@app.post("/code/assist/stream")
+def code_assist_stream(req: CodeAssistRequest, current_user: dict = Depends(get_current_user)):
+    if not req.code.strip():
+        raise HTTPException(status_code=400, detail="Code snippet cannot be empty.")
+
+    if req.action == "explain":
+        system_prompt = f"You are a senior {req.language} developer. Explain the following code clearly and concisely."
+        user_prompt = f"Explain this code:\n\n{req.code}"
+    elif req.action == "debug":
+        system_prompt = f"You are an expert {req.language} debugger. Identify bugs, errors, or edge cases and provide corrected code concisely."
+        user_prompt = f"Debug and fix this code:\n\n{req.code}"
+    elif req.action == "optimize":
+        system_prompt = f"You are a performance engineer. Optimize the following {req.language} code for time and space complexity and explain improvements concisely."
+        user_prompt = f"Optimize this code:\n\n{req.code}"
+    elif req.action == "test":
+        system_prompt = f"You are a QA automation engineer. Write unit tests for the following {req.language} code covering standard and edge cases."
+        user_prompt = f"Write unit tests for this code:\n\n{req.code}"
+    elif req.action == "doc":
+        system_prompt = f"You are a technical writer. Document the following {req.language} code with clear docstrings and comments."
+        user_prompt = f"Document this code:\n\n{req.code}"
+    else:
+        raise HTTPException(status_code=400, detail="Invalid action requested")
+
+    pref_model = get_user_model(current_user["id"], default_model="openai/gpt-oss-20b")
+
+    def event_stream():
+        try:
+            stream = get_user_client(current_user["id"]).chat.completions.create(
+                model=pref_model,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt}
+                ],
+                max_tokens=1024,
+                stream=True
+            )
+            for chunk in stream:
+                delta = chunk.choices[0].delta.content if chunk.choices and chunk.choices[0].delta else None
+                if delta:
+                    yield f"data: {json.dumps({'chunk': delta})}\n\n"
+            yield f"data: {json.dumps({'done': True})}\n\n"
+        except Exception:
+            yield f"data: {json.dumps({'error': 'Code assistant service is currently busy.'})}\n\n"
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")

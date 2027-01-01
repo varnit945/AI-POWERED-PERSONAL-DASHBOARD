@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import axios from "axios";
 import "./CodeAssistant.css";
 import API_BASE_URL from "../config";
 
@@ -22,14 +21,41 @@ export default function CodeAssistant() {
     setOutput("");
 
     try {
-      const res = await axios.post(`${API}/code/assist`, {
-        code,
-        language,
-        action,
+      const token = localStorage.getItem("token");
+      const resp = await fetch(`${API}/code/assist/stream`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ code, language, action }),
       });
-      setOutput(res.data.result);
+
+      if (!resp.ok || !resp.body) {
+        throw new Error("AI code assistant failed.");
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const payload = JSON.parse(line.slice(6));
+          if (payload.error) throw new Error(payload.error);
+          if (payload.chunk) {
+            setOutput((prev) => prev + payload.chunk);
+          }
+        }
+      }
     } catch (err) {
-      setError(err.response?.data?.detail || "AI code assistant failed.");
+      setError(err.message || "AI code assistant failed.");
     } finally {
       setLoading(false);
     }
@@ -117,13 +143,13 @@ export default function CodeAssistant() {
           <div className="code-output-container">
             {error && <div className="code-error-alert">{error}</div>}
 
-            {loading ? (
+            {output ? (
+              <pre className="code-output-pre">{output}</pre>
+            ) : loading ? (
               <div className="code-loading-box">
                 <div className="spinner" />
                 <p>Analyzing code semantics, compiling reviews, and generating outputs...</p>
               </div>
-            ) : output ? (
-              <pre className="code-output-pre">{output}</pre>
             ) : (
               <div className="code-output-empty">
                 Output results will appear here. Paste code and click Apply.

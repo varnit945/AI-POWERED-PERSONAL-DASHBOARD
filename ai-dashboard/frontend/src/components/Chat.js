@@ -124,13 +124,14 @@ export default function Chat({ messages, setMessages }) {
 
   const deleteSession = async (id, e) => {
     e.stopPropagation();
+    setSessions((prev) => prev.filter((s) => s.id !== id));
+    if (id === sessionId) newChat();
     try {
       await axios.delete(`${API}/sessions/${id}`);
     } catch (err) {
       console.error("Failed to delete session", err);
+      loadSessions();
     }
-    if (id === sessionId) newChat();
-    loadSessions();
   };
 
   // ── Speak text via TTS ─────────────────────────────────────────────

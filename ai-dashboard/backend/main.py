@@ -1628,7 +1628,8 @@ def generate_flashcards(req: StudyRequest, current_user: dict = Depends(get_curr
                 messages=[
                     {"role": "system", "content": system_content},
                     {"role": "user", "content": prompt}
-                ]
+                ],
+                response_format={"type": "json_object"}
             )
             content_text = res.choices[0].message.content.strip()
             
@@ -1812,7 +1813,8 @@ def evaluate_interview_answer(req: AnswerSubmission, current_user: dict = Depend
             messages=[
                 {"role": "system", "content": "You are a tech evaluator that outputs JSON evaluation metrics."},
                 {"role": "user", "content": prompt}
-            ]
+            ],
+            max_tokens=450
         )
         content_text = res.choices[0].message.content.strip()
         if content_text.startswith("```"):
@@ -1901,7 +1903,7 @@ def code_assist_stream(req: CodeAssistRequest, current_user: dict = Depends(get_
     else:
         raise HTTPException(status_code=400, detail="Invalid action requested")
 
-    pref_model = get_user_model(current_user["id"], default_model="openai/gpt-oss-20b")
+    pref_model = get_user_model(current_user["id"], default_model="qwen/qwen3.8-27b")
 
     def event_stream():
         try:

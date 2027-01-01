@@ -518,14 +518,15 @@ Rules:
 - bullet points only
 """
 
-    pref_model = get_user_model(current_user["id"], default_model="openai/gpt-oss-20b")
+    pref_model = get_user_model(current_user["id"], default_model="qwen/qwen3.8-27b")
     try:
         res = get_user_client(current_user["id"]).chat.completions.create(
             model=pref_model,
             messages=[
                 {"role": "system", "content": "You are a helpful productivity assistant."},
                 {"role": "user", "content": prompt}
-            ]
+            ],
+            max_tokens=300
         )
     except Exception:
         raise HTTPException(status_code=502, detail="AI service is unreachable right now.")
@@ -966,7 +967,8 @@ def note_ai_action(note_id: str, req: NoteAIRequest, current_user: dict = Depend
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}
-            ]
+            ],
+            max_tokens=600
         )
         return {"result": res.choices[0].message.content}
     except Exception:
@@ -1057,7 +1059,8 @@ def chat_with_document(doc_id: str, req: DocChatRequest, current_user: dict = De
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": req.prompt}
-            ]
+            ],
+            max_tokens=600
         )
         return {"response": res.choices[0].message.content}
     except Exception:
@@ -1431,7 +1434,8 @@ def get_daily_briefing(hour: int | None = None, local_time: str | None = None, c
             messages=[
                 {"role": "system", "content": f"You are a personalized assistant delivering daily {role_desc}."},
                 {"role": "user", "content": prompt}
-            ]
+            ],
+            max_tokens=450
         )
         result = {"briefing": res.choices[0].message.content}
         briefing_cache[user_id] = (now, result)
@@ -1855,7 +1859,8 @@ def code_assistant_utility(req: CodeAssistRequest, current_user: dict = Depends(
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}
-            ]
+            ],
+            max_tokens=600
         )
         return {"result": res.choices[0].message.content}
     except Exception:

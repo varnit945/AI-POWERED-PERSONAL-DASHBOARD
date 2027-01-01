@@ -23,26 +23,36 @@ export default function Tasks({ taskLists, setTaskLists }) {
   };
 
   const generate = async () => {
-    if (!goal.trim()) return;
+    if (!goal.trim() || loading) return;
+    const currentGoal = goal.trim();
     setLoading(true);
     try {
       // 1. Get task list suggestions from AI generator
-      const res = await axios.post(`${API}/generate-tasks`, { goal });
-      const aiTasks = res.data.tasks;
+      const res = await axios.post(`${API}/generate-tasks`, { goal: currentGoal });
+      const aiTasks = res.data.tasks || [];
 
-      // 2. Persist the new list in SQLite backend
-      const tasksPayload = aiTasks.map(t => ({ text: t }));
-      await axios.post(`${API}/tasks`, {
-        goal,
-        tasks: tasksPayload
-      });
-
-      // 3. Reload list from backend
-      loadTasks();
+      // Optimistically display the generated tasks immediately
+      const tempId = `temp-${Date.now()}`;
+      setTaskLists((prev) => [
+        {
+          id: tempId,
+          goal: currentGoal,
+          tasks: aiTasks.map((t, i) => ({ id: `${tempId}-${i}`, text: t, done: false })),
+        },
+        ...(prev || []),
+      ]);
       setGoal("");
+      setLoading(false);
+
+      // 2. Persist in backend and sync real IDs in background
+      const tasksPayload = aiTasks.map((t) => ({ text: t }));
+      await axios.post(`${API}/tasks`, {
+        goal: currentGoal,
+        tasks: tasksPayload,
+      });
+      loadTasks();
     } catch (err) {
       console.error("Failed to generate and save tasks", err);
-    } finally {
       setLoading(false);
     }
   };

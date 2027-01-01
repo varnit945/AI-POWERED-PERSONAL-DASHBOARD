@@ -783,6 +783,84 @@ export default function Chat({ messages, setMessages }) {
           )}
         </div>
 
+        <div className="chat-thread" ref={scrollRef}>
+          {messages.length === 0 && (
+            <div className="chat-empty">Ask something to get a response, or drag a file in.</div>
+          )}
+
+          {isDragging && (
+            <div className="chat-dropzone-overlay">
+              <div className="chat-dropzone-content">📎 Drop file to attach</div>
+            </div>
+          )}
+
+          {messages.map((m, i) => {
+            if (m.role === "ai" && !m.text) return null;
+            return (
+            <div key={i} className={`chat-bubble-row ${m.role}`}>
+              <div className={`chat-bubble ${m.role}`}>
+                <p className="chat-bubble-label">{m.role === "user" ? "You" : "AI"}</p>
+
+                {editingIndex === i ? (
+                  <div className="edit-box">
+                    <textarea
+                      className="edit-textarea"
+                      value={editText}
+                      onChange={(e) => setEditText(e.target.value)}
+                      autoFocus
+                    />
+                    <div className="edit-actions">
+                      <button className="btn-primary" onClick={submitEdit}>
+                        Save & Resend
+                      </button>
+                      <button className="btn-ghost" onClick={cancelEdit}>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  renderMessageText(m, i)
+                )}
+
+                <div className="bubble-actions">
+                  {m.role === "user" && isLastUserMessage(i) && editingIndex !== i && (
+                    <button className="bubble-action-btn" onClick={() => startEdit(i, m.text)}>
+                      ✏️ Edit
+                    </button>
+                  )}
+                  {m.role === "ai" && isLastAiMessage(i) && (
+                    <button
+                      className="bubble-action-btn"
+                      onClick={regenerate}
+                      disabled={loading}
+                    >
+                      🔄 Regenerate
+                    </button>
+                  )}
+                  {m.role === "ai" && (
+                    <button
+                      className="bubble-action-btn"
+                      onClick={() => speak(m.text)}
+                      title="Listen to this response"
+                    >
+                      🔊 Listen
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+            );
+          })}
+
+          {loading && (!messages.length || !messages[messages.length - 1]?.text) && (
+            <div className="chat-bubble-row ai">
+              <div className="chat-bubble ai chat-typing">
+                <span></span><span></span><span></span>
+              </div>
+            </div>
+          )}
+        </div>
+
         <div className="chat-dock">
           {/* Low-confidence voice confirmation prompt */}
           {voiceStatus === "confirming" && (
@@ -901,84 +979,6 @@ export default function Chat({ messages, setMessages }) {
               {loading ? "…" : "Send"}
             </button>
           </div>
-        </div>
-
-        <div className="chat-thread" ref={scrollRef}>
-          {messages.length === 0 && (
-            <div className="chat-empty">Ask something to get a response, or drag a file in.</div>
-          )}
-
-          {isDragging && (
-            <div className="chat-dropzone-overlay">
-              <div className="chat-dropzone-content">📎 Drop file to attach</div>
-            </div>
-          )}
-
-          {messages.map((m, i) => {
-            if (m.role === "ai" && !m.text) return null;
-            return (
-            <div key={i} className={`chat-bubble-row ${m.role}`}>
-              <div className={`chat-bubble ${m.role}`}>
-                <p className="chat-bubble-label">{m.role === "user" ? "You" : "AI"}</p>
-
-                {editingIndex === i ? (
-                  <div className="edit-box">
-                    <textarea
-                      className="edit-textarea"
-                      value={editText}
-                      onChange={(e) => setEditText(e.target.value)}
-                      autoFocus
-                    />
-                    <div className="edit-actions">
-                      <button className="btn-primary" onClick={submitEdit}>
-                        Save & Resend
-                      </button>
-                      <button className="btn-ghost" onClick={cancelEdit}>
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  renderMessageText(m, i)
-                )}
-
-                <div className="bubble-actions">
-                  {m.role === "user" && isLastUserMessage(i) && editingIndex !== i && (
-                    <button className="bubble-action-btn" onClick={() => startEdit(i, m.text)}>
-                      ✏️ Edit
-                    </button>
-                  )}
-                  {m.role === "ai" && isLastAiMessage(i) && (
-                    <button
-                      className="bubble-action-btn"
-                      onClick={regenerate}
-                      disabled={loading}
-                    >
-                      🔄 Regenerate
-                    </button>
-                  )}
-                  {m.role === "ai" && (
-                    <button
-                      className="bubble-action-btn"
-                      onClick={() => speak(m.text)}
-                      title="Listen to this response"
-                    >
-                      🔊 Listen
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-            );
-          })}
-
-          {loading && (!messages.length || !messages[messages.length - 1]?.text) && (
-            <div className="chat-bubble-row ai">
-              <div className="chat-bubble ai chat-typing">
-                <span></span><span></span><span></span>
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>

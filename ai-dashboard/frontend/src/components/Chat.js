@@ -171,23 +171,66 @@ export default function Chat({ messages, setMessages }) {
       setVoiceStatus("thinking");
       setPendingText("");
       setConfidence(null);
-      setMessages((prev) => [...prev, { role: "user", text }]);
+      setMessages((prev) => [...prev, { role: "user", text }, { role: "ai", text: "" }]);
       setLoading(true);
       try {
-        const res = await axios.post(`${API}/chat`, { prompt: text, session_id: sessionId });
-        const aiResponse = res.data.response;
-        setMessages((prev) => [...prev, { role: "ai", text: aiResponse }]);
-        if (!sessionId) {
-          setSessionId(res.data.session_id);
+        const token = localStorage.getItem("token");
+        const resp = await fetch(`${API}/chat/stream`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ prompt: text, session_id: sessionId }),
+        });
+
+        if (!resp.ok || !resp.body) {
+          throw new Error("Stream unavailable");
+        }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let aiResponse = "";
+        let newSessionId = sessionId;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+          for (const line of lines) {
+            if (!line.startsWith("data: ")) continue;
+            const payload = JSON.parse(line.slice(6));
+            if (payload.error) throw new Error(payload.error);
+            if (payload.chunk) {
+              aiResponse += payload.chunk;
+              const snapshot = aiResponse;
+              setMessages((prev) => {
+                const updated = [...prev];
+                updated[updated.length - 1] = { role: "ai", text: snapshot };
+                return updated;
+              });
+            }
+            if (payload.done && payload.session_id && !newSessionId) {
+              newSessionId = payload.session_id;
+            }
+          }
+        }
+
+        if (!sessionId && newSessionId) {
+          setSessionId(newSessionId);
           loadSessions();
         }
-        if (autoSpeak) speak(aiResponse);
+        if (autoSpeak && aiResponse) speak(aiResponse);
         else setVoiceStatus("idle");
       } catch (err) {
-        setMessages((prev) => [
-          ...prev,
-          { role: "ai", text: "Something went wrong reaching the AI. Try again." },
-        ]);
+        setMessages((prev) => {
+          const updated = [...prev];
+          updated[updated.length - 1] = { role: "ai", text: "Something went wrong reaching the AI. Try again." };
+          return updated;
+        });
         setVoiceStatus("idle");
       } finally {
         setLoading(false);
@@ -197,7 +240,7 @@ export default function Chat({ messages, setMessages }) {
   );
 
   // ── Start listening ────────────────────────────────────────────────
-  const startListening = useCallback(() => {
+  const startListening = useCallback(async () => {
     if (!SpeechRecognition) {
       alert("Your browser does not support speech recognition. Please use Chrome or Edge.");
       return;
@@ -213,6 +256,18 @@ export default function Chat({ messages, setMessages }) {
       synthRef.current.cancel();
     }
 
+    // Request mic permission & wake audio device, then release stream before SpeechRecognition
+    if (navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((track) => track.stop());
+      } catch (permErr) {
+        alert("Microphone access is blocked or unavailable. Please allow microphone permission in your browser.");
+        setVoiceStatus("idle");
+        return;
+      }
+    }
+
     setTranscript("");
     setPendingText("");
     setConfidence(null);
@@ -221,29 +276,22 @@ export default function Chat({ messages, setMessages }) {
     const recognition = new SpeechRecognition();
     recognition.lang = voiceObj?.lang || "en-US";
     recognition.interimResults = true;
-    recognition.continuous = false;
+    recognition.continuous = true;
     recognitionRef.current = recognition;
 
     let capturedText = "";
+    let sent = false;
 
     recognition.onstart = () => {
       setVoiceStatus("listening");
     };
 
     recognition.onresult = (e) => {
-      let interim = "";
-      let final = "";
-
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const text = e.results[i][0].transcript;
-        if (e.results[i].isFinal) {
-          final += text;
-        } else {
-          interim += text;
-        }
+      let fullTranscript = "";
+      for (let i = 0; i < e.results.length; i++) {
+        fullTranscript += e.results[i][0].transcript + " ";
       }
-
-      const currentText = (final || interim).trim();
+      const currentText = fullTranscript.trim();
       if (currentText) {
         capturedText = currentText;
         setTranscript(currentText);
@@ -253,8 +301,12 @@ export default function Chat({ messages, setMessages }) {
 
     recognition.onerror = (e) => {
       console.error("Speech recognition error:", e.error);
-      if (e.error === "not-allowed") {
-        alert("Microphone permission was denied. Please click the camera/mic icon in your browser address bar and allow microphone access.");
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        alert("Microphone permission was denied. Please allow microphone access in your browser address bar.");
+      } else if (e.error === "audio-capture") {
+        alert("No working microphone was detected. Check your Windows mic input device.");
+      } else if (e.error === "network") {
+        alert("Speech recognition network error. Make sure you are online in Chrome/Edge.");
       }
       setVoiceStatus("idle");
     };
@@ -262,7 +314,8 @@ export default function Chat({ messages, setMessages }) {
     recognition.onend = () => {
       setVoiceStatus("idle");
       const finalText = capturedText.trim();
-      if (finalText) {
+      if (finalText && !sent) {
+        sent = true;
         sendVoiceText(finalText);
       }
     };

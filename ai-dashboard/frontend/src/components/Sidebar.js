@@ -28,7 +28,7 @@ export default function Sidebar({
     <div className="sidebar glass">
       <div className="sidebar-brand">
         <span className="brand-dot" />
-        AI SaaS
+        AI Dashboard
       </div>
 
       {user && (

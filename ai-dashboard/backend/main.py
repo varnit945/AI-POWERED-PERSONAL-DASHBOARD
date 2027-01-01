@@ -96,7 +96,7 @@ def build_history(rows):
     return history
 
 
-def get_user_model(user_id: str = None, default_model: str = "groq/compound"):
+def get_user_model(user_id: str = None, default_model: str = "openai/gpt-oss-120b"):
     if not user_id:
         return default_model
     now = time.time()
@@ -115,14 +115,17 @@ def get_user_model(user_id: str = None, default_model: str = "groq/compound"):
                 return default_model
 
             decommissioned_map = {
-                "llama3-8b-8192": "groq/compound-mini",
-                "llama3-70b-8192": "groq/compound",
-                "mixtral-8x7b-32768": "groq/compound-mini",
-                "llama-3.1-8b-instant": "groq/compound-mini",
-                "llama-3.3-70b-versatile": "groq/compound",
-                "llama-3.1-70b-versatile": "groq/compound",
-                "gemma2-9b-it": "groq/compound-mini",
-                "llama-3.2-11b-vision-preview": "groq/compound",
+                "llama3-8b-8192": "openai/gpt-oss-20b",
+                "llama3-70b-8192": "openai/gpt-oss-120b",
+                "mixtral-8x7b-32768": "openai/gpt-oss-20b",
+                "llama-3.1-8b-instant": "openai/gpt-oss-20b",
+                "llama-3.3-70b-versatile": "openai/gpt-oss-120b",
+                "llama-3.1-70b-versatile": "openai/gpt-oss-120b",
+                "gemma2-9b-it": "openai/gpt-oss-20b",
+                "llama-3.2-11b-vision-preview": "openai/gpt-oss-120b",
+                "groq/compound": "openai/gpt-oss-120b",
+                "groq/compound-mini": "openai/gpt-oss-20b",
+                "qwen/qwen3.6-27b": "qwen/qwen3.8-27b",
             }
             final_model = decommissioned_map.get(model, model)
             user_model_cache[cache_key] = (now, final_model)
@@ -138,7 +141,7 @@ def get_user_client(user_id: str):
     return client
 
 
-def ask_groq(history, model="groq/compound", user_id=None):
+def ask_groq(history, model="openai/gpt-oss-120b", user_id=None):
     c = get_user_client(user_id) if user_id else client
     res = c.chat.completions.create(
         model=model,
@@ -405,11 +408,10 @@ def search_sessions(q: str, current_user: dict = Depends(get_current_user)):
     all_sess = supabase.table("sessions").select("id").eq("user_id", current_user["id"]).execute()
     sess_ids = [s["id"] for s in all_sess.data]
     
-    res_msg = {"data": []}
+    msg_sess_ids = set()
     if sess_ids:
         res_msg = supabase.table("messages").select("session_id").in_("session_id", sess_ids).ilike("content", f"%{q}%").execute()
-        
-    msg_sess_ids = {m["session_id"] for m in res_msg.data}
+        msg_sess_ids = {m["session_id"] for m in res_msg.data}
     
     res_final = supabase.table("sessions").select("id, title, created_at").eq("user_id", current_user["id"]).order("created_at", desc=True).execute()
     
@@ -458,7 +460,7 @@ Rules:
 - bullet points only
 """
 
-    pref_model = get_user_model(current_user["id"], default_model="groq/compound-mini")
+    pref_model = get_user_model(current_user["id"], default_model="openai/gpt-oss-20b")
     try:
         res = get_user_client(current_user["id"]).chat.completions.create(
             model=pref_model,
@@ -744,7 +746,7 @@ def analyze_image_with_groq(image_bytes: bytes, mime_type: str, user_id: str) ->
     ]
     
     res = get_user_client(user_id).chat.completions.create(
-        model="groq/compound",
+        model="openai/gpt-oss-120b",
         messages=messages,
         max_tokens=2048
     )
@@ -1019,11 +1021,10 @@ def federated_search(q: str, current_user: dict = Depends(get_current_user)):
     all_sess = supabase.table("sessions").select("id").eq("user_id", user_id).execute()
     sess_ids = [s["id"] for s in all_sess.data]
     
-    res_msg = {"data": []}
+    msg_sess_ids = set()
     if sess_ids:
         res_msg = supabase.table("messages").select("session_id").in_("session_id", sess_ids).ilike("content", like_query).execute()
-        
-    msg_sess_ids = {m["session_id"] for m in res_msg.data}
+        msg_sess_ids = {m["session_id"] for m in res_msg.data}
     
     res_final = supabase.table("sessions").select("id, title, created_at").eq("user_id", user_id).execute()
     
@@ -1364,7 +1365,7 @@ def get_daily_briefing(hour: int | None = None, local_time: str | None = None, c
             "- Close with a peaceful reflection or night quote."
         )
     
-    pref_model = get_user_model(current_user["id"], default_model="groq/compound-mini")
+    pref_model = get_user_model(current_user["id"], default_model="openai/gpt-oss-20b")
     
     try:
         res = get_user_client(current_user["id"]).chat.completions.create(
@@ -1788,7 +1789,7 @@ def code_assistant_utility(req: CodeAssistRequest, current_user: dict = Depends(
     else:
         raise HTTPException(status_code=400, detail="Invalid action requested")
 
-    pref_model = get_user_model(current_user["id"], default_model="qwen/qwen3.6-27b")
+    pref_model = get_user_model(current_user["id"], default_model="qwen/qwen3.8-27b")
     
     try:
         res = get_user_client(current_user["id"]).chat.completions.create(

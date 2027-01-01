@@ -194,7 +194,7 @@ const Dashboard = ({ messages = [], taskLists = [], setPage, user, pomoMode, pom
                   try {
                     const settingsRes = await axios.get(`${API}/user/settings`);
                     await axios.post(`${API}/user/settings`, {
-                      preferred_model: settingsRes.data?.preferred_model || "llama-3.1-8b-instant",
+                      preferred_model: settingsRes.data?.preferred_model || "openai/gpt-oss-20b",
                       favorite_city: location.city,
                     });
                     alert(`Detected and updated location to ${location.city} (IP-based)! Recompiling daily briefing...`);
@@ -211,7 +211,7 @@ const Dashboard = ({ messages = [], taskLists = [], setPage, user, pomoMode, pom
                       const newCity = geoRes.data.city;
                       const settingsRes = await axios.get(`${API}/user/settings`);
                       await axios.post(`${API}/user/settings`, {
-                        preferred_model: settingsRes.data?.preferred_model || "llama-3.1-8b-instant",
+                        preferred_model: settingsRes.data?.preferred_model || "openai/gpt-oss-20b",
                         favorite_city: newCity,
                       });
                       alert(`Detected and updated location to ${newCity}! Recompiling daily briefing...`);

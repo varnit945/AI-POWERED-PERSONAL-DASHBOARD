@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS public.user_settings (
     card_radius TEXT DEFAULT '12px',
     animations INTEGER DEFAULT 1,
     wallpaper TEXT DEFAULT '',
-    preferred_model TEXT DEFAULT 'llama-3.3-70b-versatile',
+    preferred_model TEXT DEFAULT 'openai/gpt-oss-20b',
     favorite_city TEXT DEFAULT 'Greater Noida',
     api_key_mode TEXT DEFAULT 'system',
     custom_api_key TEXT DEFAULT ''

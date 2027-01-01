@@ -138,11 +138,15 @@ export default function Chat({ messages, setMessages }) {
     (text) => {
       if (!synthRef.current) return;
       synthRef.current.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
+      const cleanText = text.replace(/[*_`#>-]+/g, " ").replace(/\s+/g, " ").trim();
+      const utter = new SpeechSynthesisUtterance(cleanText);
       utter.rate = 1.05;
       utter.pitch = 1;
       const voice = voices.find((v) => v.name === selectedVoice);
-      if (voice) utter.voice = voice;
+      if (voice) {
+        utter.voice = voice;
+        utter.lang = voice.lang;
+      }
       utter.onstart = () => setVoiceStatus("speaking");
       utter.onend = () => setVoiceStatus("idle");
       utter.onerror = () => setVoiceStatus("idle");
@@ -213,8 +217,9 @@ export default function Chat({ messages, setMessages }) {
     setPendingText("");
     setConfidence(null);
 
+    const voiceObj = voices.find((v) => v.name === selectedVoice);
     const recognition = new SpeechRecognition();
-    recognition.lang = "en-US";
+    recognition.lang = voiceObj?.lang || "en-US";
     recognition.interimResults = true;
     recognition.continuous = false;
     recognitionRef.current = recognition;
@@ -268,7 +273,7 @@ export default function Chat({ messages, setMessages }) {
       console.error("Failed to start speech recognition", err);
       setVoiceStatus("idle");
     }
-  }, [sendVoiceText]);
+  }, [sendVoiceText, voices, selectedVoice]);
 
   // ── Stop listening ─────────────────────────────────────────────────
   const stopListening = () => {

@@ -15,6 +15,7 @@ export default function Chat({ messages, setMessages }) {
   const [loading, setLoading] = useState(false);
   const [sessionId, setSessionId] = useState(null);
   const [sessions, setSessions] = useState([]);
+  const [showHistory, setShowHistory] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [editingIndex, setEditingIndex] = useState(null);
   const [editText, setEditText] = useState("");
@@ -697,36 +698,38 @@ export default function Chat({ messages, setMessages }) {
 
   return (
     <div className="chat-page-wrapper">
-      <div className="chat-history-panel">
-        <button className="btn-primary new-chat-btn" onClick={newChat}>
-          + New Chat
-        </button>
+      {showHistory && (
+        <div className="chat-history-panel">
+          <button className="btn-primary new-chat-btn" onClick={newChat}>
+            + New Chat
+          </button>
 
-        <input
-          className="text-input history-search"
-          placeholder="Search chats..."
-          value={searchQuery}
-          onChange={(e) => searchHistory(e.target.value)}
-        />
+          <input
+            className="text-input history-search"
+            placeholder="Search chats..."
+            value={searchQuery}
+            onChange={(e) => searchHistory(e.target.value)}
+          />
 
-        <div className="history-list">
-          {sessions.length === 0 && (
-            <div className="history-empty">No chats yet.</div>
-          )}
-          {sessions.map((s) => (
-            <div
-              key={s.id}
-              className={`history-item ${s.id === sessionId ? "active" : ""}`}
-              onClick={() => openSession(s.id)}
-            >
-              <span className="history-title">{s.title}</span>
-              <button className="history-delete" onClick={(e) => deleteSession(s.id, e)}>
-                ✕
-              </button>
-            </div>
-          ))}
+          <div className="history-list">
+            {sessions.length === 0 && (
+              <div className="history-empty">No chats yet.</div>
+            )}
+            {sessions.map((s) => (
+              <div
+                key={s.id}
+                className={`history-item ${s.id === sessionId ? "active" : ""}`}
+                onClick={() => openSession(s.id)}
+              >
+                <span className="history-title">{s.title}</span>
+                <button className="history-delete" onClick={(e) => deleteSession(s.id, e)}>
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <div
         className="chat-page"
@@ -735,10 +738,28 @@ export default function Chat({ messages, setMessages }) {
         onDrop={handleDrop}
       >
         <p className="page-eyebrow">Ask Anything</p>
-        <div className="page-header" style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <div className="page-header" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>💬 AI Chat</div>
           {(
             <div className="chat-voice-header-controls">
+              <button
+                className={`chat-compact-btn ${showHistory ? "active" : ""}`}
+                onClick={() => setShowHistory((p) => !p)}
+                title="Toggle chat history"
+                type="button"
+              >
+                🕘 History
+              </button>
+
+              <button
+                className="chat-compact-btn primary"
+                onClick={newChat}
+                title="Start a new chat"
+                type="button"
+              >
+                + New Chat
+              </button>
+
               <select
                 className="voice-header-select"
                 value={selectedVoice}

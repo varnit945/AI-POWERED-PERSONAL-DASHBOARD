@@ -113,3 +113,21 @@
   padding: 4px 10px;
   font-size: 12px;
 }
+
+@media (max-width: 900px) {
+  .code-editor-grid {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .code-panel {
+    min-height: 280px;
+    overflow: visible;
+  }
+  .code-panel-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .code-textarea {
+    min-height: 160px;
+  }
+}

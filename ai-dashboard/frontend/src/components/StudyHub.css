@@ -48,6 +48,7 @@
 .study-mode-toggle {
   display: flex;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .study-mode-btn {

@@ -800,14 +800,29 @@
 
 /* ── Responsive: half-screen / narrow windows ── */
 
-/* Hide history panel to save space on medium windows (e.g. half of 1080p) */
 @media (max-width: 900px) {
-  .chat-history-panel {
-    display: none;
+  .chat-page-wrapper {
+    position: relative;
+    gap: 0;
   }
 
-  .chat-page-wrapper {
-    gap: 0;
+  .chat-history-panel {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 240px;
+    z-index: 50;
+    background: var(--surface-solid);
+    padding: 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    box-shadow: var(--glass-shadow);
+  }
+
+  .chat-voice-header-controls {
+    flex-wrap: wrap;
+    gap: 6px;
   }
 }
 

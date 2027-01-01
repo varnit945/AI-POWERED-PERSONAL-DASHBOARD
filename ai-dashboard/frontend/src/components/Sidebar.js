@@ -8,7 +8,6 @@ const NAV_ITEMS = [
   { key: "weather", label: "Weather", icon: "🌤" },
   { key: "tasks", label: "Tasks", icon: "📅" },
   { key: "pomodoro", label: "Focus Timer", icon: "⏱️" },
-  { key: "habits", label: "Habits", icon: "🎯" },
   { key: "notes", label: "Notes", icon: "📝" },
   { key: "documents", label: "Files", icon: "📁" },
   { key: "study", label: "Study Hub", icon: "🎓" },

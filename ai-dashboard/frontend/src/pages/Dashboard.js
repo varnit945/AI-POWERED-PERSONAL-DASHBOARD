@@ -30,14 +30,12 @@ const Dashboard = ({ messages = [], taskLists = [], setPage, user, pomoMode, pom
   const [briefing, setBriefing] = useState("");
   const [briefingLoading, setBriefingLoading] = useState(false);
   const [pomoStats, setPomoStats] = useState({ todayFocusMinutes: 0, todaySessions: 0, totalFocusHours: 0 });
-  const [habitsCount, setHabitsCount] = useState(0);
   const [docsCount, setDocsCount] = useState(0);
 
   // Drag and Drop widgets list
   const [widgets, setWidgets] = useState([
     { id: "chat", icon: "💬", title: "AI Chat" },
     { id: "pomodoro", icon: "⏱️", title: "Focus Timer" },
-    { id: "habits", icon: "🎯", title: "Habits" },
     { id: "documents", icon: "📁", title: "Documents" },
     { id: "tasks", icon: "📅", title: "Tasks" },
   ]);
@@ -73,13 +71,11 @@ const Dashboard = ({ messages = [], taskLists = [], setPage, user, pomoMode, pom
 
   const fetchStats = async () => {
     try {
-      const [pomoRes, habitsRes, docsRes] = await Promise.all([
+      const [pomoRes, docsRes] = await Promise.all([
         axios.get(`${API}/pomodoro/stats`),
-        axios.get(`${API}/habits`),
         axios.get(`${API}/documents`),
       ]);
       setPomoStats(pomoRes.data);
-      setHabitsCount(habitsRes.data.habits.length);
       setDocsCount(docsRes.data.documents.length);
     } catch (err) {
       console.error("Failed to load dashboard metrics", err);
@@ -137,11 +133,6 @@ const Dashboard = ({ messages = [], taskLists = [], setPage, user, pomoMode, pom
       return pomoStats.todaySessions > 0 
         ? `${pomoStats.todayFocusMinutes}m focused today (${pomoStats.todaySessions} slots)` 
         : "Start Pomodoro session";
-    }
-    if (id === "habits") {
-      return habitsCount > 0 
-        ? `${habitsCount} habits tracked daily` 
-        : "Establish routine logs";
     }
     if (id === "documents") {
       return docsCount > 0 

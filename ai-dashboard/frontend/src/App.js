@@ -13,7 +13,6 @@ import Notes from "./components/Notes";
 import Documents from "./components/Documents";
 import Search from "./components/Search";
 import Pomodoro from "./components/Pomodoro";
-import HabitTracker from "./components/HabitTracker";
 import StudyHub from "./components/StudyHub";
 import InterviewPrep from "./components/InterviewPrep";
 import CodeAssistant from "./components/CodeAssistant";
@@ -365,12 +364,6 @@ export default function App() {
               customBreak={pomoCustomBreak}
               setCustomBreak={setPomoCustomBreak}
             />
-          </div>
-        )}
-
-        {visitedPages.has("habits") && (
-          <div style={{ display: page === "habits" ? "block" : "none", width: "100%" }}>
-            <HabitTracker />
           </div>
         )}
 

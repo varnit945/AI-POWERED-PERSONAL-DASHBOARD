@@ -1655,29 +1655,35 @@ def generate_flashcards(req: StudyRequest, current_user: dict = Depends(get_curr
         )
 
         try:
-            res = call_groq_with_fallback(
-                current_user["id"],
-                [
-                    {"role": "system", "content": system_content},
-                    {"role": "user", "content": prompt}
-                ],
-                model=pref_model,
-                max_tokens=2048,
-                stream=False
-            )
-            content_text = re.sub(r"<think>.*?</think>", "", res.choices[0].message.content or "", flags=re.DOTALL).strip()
-            
-            json_match = re.search(r"```json\s*(.*?)\s*```", content_text, re.DOTALL)
-            if json_match:
-                json_str = json_match.group(1).strip()
-            else:
-                brace_match = re.search(r"(\{.*\})", content_text, re.DOTALL)
-                if brace_match:
-                    json_str = brace_match.group(1).strip()
-                else:
-                    json_str = content_text.strip()
-            
-            batch_data = json.loads(json_str, strict=False)
+            batch_data = None
+            last_parse_err = None
+            for flash_model in [pref_model, "qwen/qwen3.8-27b", "allam-2-7b"]:
+                try:
+                    res = get_user_client(current_user["id"]).chat.completions.create(
+                        model=flash_model,
+                        messages=[
+                            {"role": "system", "content": system_content},
+                            {"role": "user", "content": prompt}
+                        ],
+                        max_tokens=4096
+                    )
+                    content_text = re.sub(r"<think>.*?</think>", "", res.choices[0].message.content or "", flags=re.DOTALL).strip()
+                    if not content_text:
+                        continue
+                    json_match = re.search(r"```json\s*(.*?)\s*```", content_text, re.DOTALL)
+                    if json_match:
+                        json_str = json_match.group(1).strip()
+                    else:
+                        brace_match = re.search(r"(\{.*\})", content_text, re.DOTALL)
+                        json_str = brace_match.group(1).strip() if brace_match else content_text.strip()
+                    batch_data = json.loads(json_str, strict=False)
+                    if isinstance(batch_data, dict) and batch_data.get("flashcards"):
+                        break
+                except Exception as inner_e:
+                    last_parse_err = inner_e
+                    continue
+            if not batch_data:
+                raise last_parse_err or ValueError("Empty flashcard response")
             if "flashcards" in batch_data and isinstance(batch_data["flashcards"], list):
                 all_cards.extend(batch_data["flashcards"])
         except Exception as e:

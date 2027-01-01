@@ -309,33 +309,42 @@ def chat(req: ChatRequest, background_tasks: BackgroundTasks, current_user: dict
 
 @app.post("/chat/stream")
 def chat_stream(req: ChatRequest, current_user: dict = Depends(get_current_user)):
-    session_id = req.session_id
-    if not session_id:
-        session_id = str(uuid.uuid4())
-        supabase.table("sessions").insert({
-            "id": session_id,
-            "user_id": current_user["id"],
-            "title": req.prompt[:40]
-        }).execute()
+    is_new_session = not req.session_id
+    session_id = req.session_id or str(uuid.uuid4())
+
+    if is_new_session:
+        rows = [{"role": "user", "content": req.prompt}]
     else:
-        res = supabase.table("sessions").select("id").eq("id", session_id).eq("user_id", current_user["id"]).execute()
-        if not res.data:
-            supabase.table("sessions").insert({
-                "id": session_id,
-                "user_id": current_user["id"],
-                "title": req.prompt[:40]
-            }).execute()
+        res = supabase.table("messages").select("role, content").eq("session_id", session_id).order("id").execute()
+        rows = res.data or []
+        rows.append({"role": "user", "content": req.prompt})
 
-    res = supabase.table("messages").select("role, content").eq("session_id", session_id).order("id").execute()
-    rows = res.data or []
-    rows.append({"role": "user", "content": req.prompt})
-
-    pref_model = get_user_model(current_user["id"])
+    pref_model = get_user_model(current_user["id"], default_model="qwen/qwen3.8-27b")
     ats_text = handle_ats_check(req.prompt, rows, pref_model, current_user["id"])
+
+    def persist_session_and_messages(final_answer: str):
+        try:
+            if is_new_session:
+                supabase.table("sessions").insert({
+                    "id": session_id,
+                    "user_id": current_user["id"],
+                    "title": req.prompt[:40]
+                }).execute()
+            else:
+                chk = supabase.table("sessions").select("id").eq("id", session_id).eq("user_id", current_user["id"]).execute()
+                if not chk.data:
+                    supabase.table("sessions").insert({
+                        "id": session_id,
+                        "user_id": current_user["id"],
+                        "title": req.prompt[:40]
+                    }).execute()
+            save_chat_messages(session_id, req.prompt, final_answer)
+        except Exception as e:
+            print(f"Failed to persist chat session: {e}")
 
     def event_stream():
         if ats_text is not None:
-            save_chat_messages(session_id, req.prompt, ats_text)
+            persist_session_and_messages(ats_text)
             yield f"data: {json.dumps({'chunk': ats_text})}\n\n"
             yield f"data: {json.dumps({'done': True, 'session_id': session_id})}\n\n"
             return
@@ -355,7 +364,7 @@ def chat_stream(req: ChatRequest, current_user: dict = Depends(get_current_user)
                     full_text.append(delta)
                     yield f"data: {json.dumps({'chunk': delta})}\n\n"
             final_answer = "".join(full_text)
-            save_chat_messages(session_id, req.prompt, final_answer)
+            persist_session_and_messages(final_answer)
             yield f"data: {json.dumps({'done': True, 'session_id': session_id})}\n\n"
         except Exception:
             yield f"data: {json.dumps({'error': 'AI service is unreachable right now.'})}\n\n"

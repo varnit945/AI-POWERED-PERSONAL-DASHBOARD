@@ -914,7 +914,9 @@ export default function Chat({ messages, setMessages }) {
             </div>
           )}
 
-          {messages.map((m, i) => (
+          {messages.map((m, i) => {
+            if (m.role === "ai" && !m.text) return null;
+            return (
             <div key={i} className={`chat-bubble-row ${m.role}`}>
               <div className={`chat-bubble ${m.role}`}>
                 <p className="chat-bubble-label">{m.role === "user" ? "You" : "AI"}</p>
@@ -967,9 +969,10 @@ export default function Chat({ messages, setMessages }) {
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
 
-          {loading && (
+          {loading && (!messages.length || !messages[messages.length - 1]?.text) && (
             <div className="chat-bubble-row ai">
               <div className="chat-bubble ai chat-typing">
                 <span></span><span></span><span></span>

@@ -103,13 +103,44 @@ export default function Notes() {
     setShowAiModal(true);
 
     try {
-      const res = await axios.post(`${API}/notes/${activeNote.id}/ai`, {
-        action: aiAction,
-        language: aiAction === "translate" ? aiLang : undefined,
-        title,
-        content,
+      const token = localStorage.getItem("token");
+      const resp = await fetch(`${API}/notes/${activeNote.id}/ai/stream`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          action: aiAction,
+          language: aiAction === "translate" ? aiLang : undefined,
+          title,
+          content,
+        }),
       });
-      setAiResult(res.data.result);
+
+      if (!resp.ok || !resp.body) {
+        throw new Error("Stream unavailable");
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const payload = JSON.parse(line.slice(6));
+          if (payload.error) throw new Error(payload.error);
+          if (payload.chunk) {
+            setAiResult((prev) => prev + payload.chunk);
+          }
+        }
+      }
     } catch (err) {
       setAiResult("Failed to execute AI transformation. Try again.");
     } finally {
@@ -259,14 +290,14 @@ export default function Notes() {
               </button>
             </div>
             <div className="ai-modal-content">
-              {aiLoading ? (
+              {aiResult ? (
+                <pre className="ai-result-pre">{aiResult}</pre>
+              ) : aiLoading ? (
                 <div className="ai-modal-loading">
                   <div className="spinner" />
                   <p>Processing note content...</p>
                 </div>
-              ) : (
-                <pre className="ai-result-pre">{aiResult}</pre>
-              )}
+              ) : null}
             </div>
             <div className="ai-modal-footer">
               <button

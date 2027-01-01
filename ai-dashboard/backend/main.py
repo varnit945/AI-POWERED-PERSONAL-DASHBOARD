@@ -921,20 +921,17 @@ def delete_note(note_id: str, current_user: dict = Depends(get_current_user)):
     return {"status": "deleted"}
 
 
-@app.post("/notes/{note_id}/ai")
-def note_ai_action(note_id: str, req: NoteAIRequest, current_user: dict = Depends(get_current_user)):
+def _build_note_ai_prompts(note_id: str, req: NoteAIRequest, current_user: dict):
     if req.content is not None and req.title is not None:
         title = req.title
         content = req.content
     else:
         note = supabase.table("notes").select("title, content").eq("id", note_id).eq("user_id", current_user["id"]).execute()
-        
         if not note.data:
             raise HTTPException(status_code=404, detail="Note not found")
-            
         content = note.data[0]["content"]
         title = note.data[0]["title"]
-    
+
     if req.action == "summarize":
         system_prompt = "You are an expert AI summarizer. Provide a summary of the text below. Make it structured, clear, and concise."
         user_prompt = f"Summarize this note (Title: {title}):\n\n{content}"
@@ -959,8 +956,14 @@ def note_ai_action(note_id: str, req: NoteAIRequest, current_user: dict = Depend
     else:
         raise HTTPException(status_code=400, detail="Invalid AI action requested")
 
+    return system_prompt, user_prompt
+
+
+@app.post("/notes/{note_id}/ai")
+def note_ai_action(note_id: str, req: NoteAIRequest, current_user: dict = Depends(get_current_user)):
+    system_prompt, user_prompt = _build_note_ai_prompts(note_id, req, current_user)
     pref_model = get_user_model(current_user["id"])
-    
+
     try:
         res = get_user_client(current_user["id"]).chat.completions.create(
             model=pref_model,
@@ -973,6 +976,33 @@ def note_ai_action(note_id: str, req: NoteAIRequest, current_user: dict = Depend
         return {"result": res.choices[0].message.content}
     except Exception:
         raise HTTPException(status_code=502, detail="AI service is unreachable right now.")
+
+
+@app.post("/notes/{note_id}/ai/stream")
+def note_ai_action_stream(note_id: str, req: NoteAIRequest, current_user: dict = Depends(get_current_user)):
+    system_prompt, user_prompt = _build_note_ai_prompts(note_id, req, current_user)
+    pref_model = get_user_model(current_user["id"])
+
+    def event_stream():
+        try:
+            stream = get_user_client(current_user["id"]).chat.completions.create(
+                model=pref_model,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt}
+                ],
+                max_tokens=600,
+                stream=True
+            )
+            for chunk in stream:
+                delta = chunk.choices[0].delta.content if chunk.choices and chunk.choices[0].delta else None
+                if delta:
+                    yield f"data: {json.dumps({'chunk': delta})}\n\n"
+            yield f"data: {json.dumps({'done': True})}\n\n"
+        except Exception:
+            yield f"data: {json.dumps({'error': 'AI service is unreachable right now.'})}\n\n"
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")
 
 
 # --- DOCUMENT MODELS & ROUTES ---

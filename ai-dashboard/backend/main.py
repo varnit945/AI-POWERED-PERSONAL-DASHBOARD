@@ -1567,11 +1567,11 @@ def generate_flashcards(req: StudyRequest, current_user: dict = Depends(get_curr
     diff = req.difficulty or "Intermediate"
     marks = req.target_marks or "5 Marks"
 
-    batch_size = 2 if marks == "10 Marks" else 3
+    batch_size = 2 if marks == "10 Marks" else 5
     all_cards = []
     excludes = list(req.exclude_questions or [])
 
-    pref_model = get_user_model(current_user["id"])
+    pref_model = get_user_model(current_user["id"], default_model="qwen/qwen3.8-27b")
 
     system_content = (
         "You are an expert academic professor and grading evaluator. "
@@ -1629,7 +1629,7 @@ def generate_flashcards(req: StudyRequest, current_user: dict = Depends(get_curr
                     {"role": "system", "content": system_content},
                     {"role": "user", "content": prompt}
                 ],
-                response_format={"type": "json_object"}
+                max_tokens=1500
             )
             content_text = res.choices[0].message.content.strip()
             
@@ -1663,7 +1663,7 @@ def generate_quiz(req: StudyRequest, current_user: dict = Depends(get_current_us
     all_questions = []
     excludes = list(req.exclude_questions or [])
     
-    pref_model = get_user_model(current_user["id"])
+    pref_model = get_user_model(current_user["id"], default_model="qwen/qwen3.8-27b")
     
     import re
     max_loops = (num_q + batch_size - 1) // batch_size + 2
@@ -1703,7 +1703,8 @@ def generate_quiz(req: StudyRequest, current_user: dict = Depends(get_current_us
                 messages=[
                     {"role": "system", "content": "You are a teacher AI that only outputs JSON answers."},
                     {"role": "user", "content": prompt}
-                ]
+                ],
+                max_tokens=1200
             )
             content_text = res.choices[0].message.content.strip()
             

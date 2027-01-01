@@ -142,13 +142,35 @@ def get_user_client(user_id: str):
     return client
 
 
-def ask_groq(history, model="openai/gpt-oss-20b", user_id=None):
+FALLBACK_MODELS = ["qwen/qwen3.8-27b", "openai/gpt-oss-20b", "allam-2-7b"]
+
+
+def call_groq_with_fallback(user_id: str | None, messages: list, model: str | None = None, max_tokens: int = 1024, stream: bool = False):
     c = get_user_client(user_id) if user_id else client
-    res = c.chat.completions.create(
-        model=model,
-        messages=history,
-        max_tokens=1024
-    )
+    candidates = []
+    if model:
+        candidates.append(model)
+    for m in FALLBACK_MODELS:
+        if m not in candidates:
+            candidates.append(m)
+
+    last_err = None
+    for candidate in candidates:
+        try:
+            return c.chat.completions.create(
+                model=candidate,
+                messages=messages,
+                max_tokens=max_tokens,
+                stream=stream
+            )
+        except Exception as e:
+            last_err = e
+            continue
+    raise last_err
+
+
+def ask_groq(history, model="openai/gpt-oss-20b", user_id=None):
+    res = call_groq_with_fallback(user_id, history, model=model, max_tokens=1024, stream=False)
     return res.choices[0].message.content
 
 
@@ -1577,11 +1599,11 @@ def generate_flashcards(req: StudyRequest, current_user: dict = Depends(get_curr
     diff = req.difficulty or "Intermediate"
     marks = req.target_marks or "5 Marks"
 
-    batch_size = 2 if marks == "10 Marks" else 5
+    batch_size = 2 if marks == "10 Marks" else 3
     all_cards = []
     excludes = list(req.exclude_questions or [])
 
-    pref_model = get_user_model(current_user["id"], default_model="qwen/qwen3.8-27b")
+    pref_model = get_user_model(current_user["id"], default_model="openai/gpt-oss-20b")
 
     system_content = (
         "You are an expert academic professor and grading evaluator. "
@@ -1633,15 +1655,17 @@ def generate_flashcards(req: StudyRequest, current_user: dict = Depends(get_curr
         )
 
         try:
-            res = get_user_client(current_user["id"]).chat.completions.create(
-                model=pref_model,
-                messages=[
+            res = call_groq_with_fallback(
+                current_user["id"],
+                [
                     {"role": "system", "content": system_content},
                     {"role": "user", "content": prompt}
                 ],
-                max_tokens=1500
+                model=pref_model,
+                max_tokens=2048,
+                stream=False
             )
-            content_text = res.choices[0].message.content.strip()
+            content_text = re.sub(r"<think>.*?</think>", "", res.choices[0].message.content or "", flags=re.DOTALL).strip()
             
             json_match = re.search(r"```json\s*(.*?)\s*```", content_text, re.DOTALL)
             if json_match:

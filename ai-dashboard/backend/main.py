@@ -500,6 +500,7 @@ def delete_session(session_id: str, current_user: dict = Depends(get_current_use
     # Supabase cascade delete is configured in the schema, but we can do it explicitly
     supabase.table("messages").delete().eq("session_id", session_id).execute()
     supabase.table("sessions").delete().eq("id", session_id).execute()
+    db_cache.pop((current_user["id"], "sessions"), None)
     
     return {"status": "deleted"}
 

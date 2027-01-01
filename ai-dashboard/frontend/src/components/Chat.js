@@ -700,10 +700,6 @@ export default function Chat({ messages, setMessages }) {
     <div className="chat-page-wrapper">
       {showHistory && (
         <div className="chat-history-panel">
-          <button className="btn-primary new-chat-btn" onClick={newChat}>
-            + New Chat
-          </button>
-
           <input
             className="text-input history-search"
             placeholder="Search chats..."

@@ -326,7 +326,16 @@ export default function App() {
         )}
 
         {visitedPages.has("chat") && (
-          <div style={{ display: page === "chat" ? "block" : "none", width: "100%" }}>
+          <div
+            style={{
+              display: page === "chat" ? "flex" : "none",
+              flexDirection: "column",
+              flex: 1,
+              height: "100%",
+              minHeight: 0,
+              width: "100%",
+            }}
+          >
             <Chat messages={messages} setMessages={setMessages} />
           </div>
         )}
